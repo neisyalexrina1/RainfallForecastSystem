@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+   xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+   version="6.0">
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         SESSION
+    ═══════════════════════════════════════════════════════════════ -->
+    <session-config>
+        <!-- 1440 minutes = 1 day server-side -->
+        <session-timeout>1440</session-timeout>
+        <cookie-config>
+            <!-- 86400 seconds = 1 day client-side (survive browser restart) -->
+            <max-age>86400</max-age>
+        </cookie-config>
+    </session-config>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         WELCOME PAGE
+    ═══════════════════════════════════════════════════════════════ -->
+    <welcome-file-list>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         LISTENERS
+         Order: AppStartupListener (JPA init) → SessionActivityListener (login stats)
+    ═══════════════════════════════════════════════════════════════ -->
+
+    <!-- 1. Application startup: initialises JPA, pre-loads marketing events cache -->
+    <listener>
+        <listener-class>listener.AppStartupListener</listener-class>
+    </listener>
+
+    <!-- 2. Session lifecycle: tracks active sessions, updates login stats & cart cleanup -->
+    <listener>
+        <listener-class>listener.SessionActivityListener</listener-class>
+    </listener>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         FILTERS  (executed in declaration order)
+         1. CharacterEncoding  → must be first so params are decoded correctly
+         2. RequestLogging     → wraps the full chain for accurate timing
+         3. AuthFilter         → redirects unauthenticated users to login.jsp
+         4. RoleFilter         → blocks non-admin users from /admin/*
+         5. SubscriptionGuard  → enforces Pro-only access to forecast/chatbot
+         6. NoCacheFilter      → prevents browser caching of protected pages
+    ═══════════════════════════════════════════════════════════════ -->
+
+    <!-- 1. CharacterEncodingFilter -->
+    <filter>
+        <filter-name>CharacterEncodingFilter</filter-name>
+        <filter-class>filter.CharacterEncodingFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>CharacterEncodingFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- 2. RequestLoggingFilter -->
+    <filter>
+        <filter-name>RequestLoggingFilter</filter-name>
+        <filter-class>filter.RequestLoggingFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>RequestLoggingFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- 3. AuthFilter — Login check -->
+    <filter>
+        <filter-name>AuthFilter</filter-name>
+        <filter-class>filter.AuthFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/dashboard</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/forecast</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/chatbot</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/cart</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/cart/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/requests</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/requests/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/profile</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/admin</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/admin/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/export</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/compare</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/api/*</url-pattern>
+    </filter-mapping>
+
+    <!-- 4. RoleFilter — Admin-only access -->
+    <filter>
+        <filter-name>RoleFilter</filter-name>
+        <filter-class>filter.RoleFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>RoleFilter</filter-name>
+        <url-pattern>/admin</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>RoleFilter</filter-name>
+        <url-pattern>/admin/*</url-pattern>
+    </filter-mapping>
+
+    <!-- 5. SubscriptionGuardFilter — Pro subscription check -->
+    <filter>
+        <filter-name>SubscriptionGuardFilter</filter-name>
+        <filter-class>filter.SubscriptionGuardFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>SubscriptionGuardFilter</filter-name>
+        <url-pattern>/forecast</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>SubscriptionGuardFilter</filter-name>
+        <url-pattern>/chatbot</url-pattern>
+    </filter-mapping>
+
+    <!-- 6. NoCacheFilter — Prevent back-button after logout -->
+    <filter>
+        <filter-name>NoCacheFilter</filter-name>
+        <filter-class>filter.NoCacheFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/dashboard</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/forecast</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/chatbot</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/cart</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/cart/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/requests</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/requests/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/profile</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/admin</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/admin/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/alerts</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/feedback</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/UserFeedbackServlet</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/UserFeedbackServlet</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/alerts</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCacheFilter</filter-name>
+        <url-pattern>/compare</url-pattern>
+    </filter-mapping>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         ERROR PAGES
+    ═══════════════════════════════════════════════════════════════ -->
+    <error-page>
+        <error-code>403</error-code>
+        <location>/error403.jsp</location>
+    </error-page>
+    <error-page>
+        <error-code>404</error-code>
+        <location>/error404.jsp</location>
+    </error-page>
+
+</web-app>
+
